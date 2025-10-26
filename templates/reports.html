@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Student Expense Tracker{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">
+    <i class="bi bi-graph-up"></i> Reports & Analytics
+</h1>
+
+<!-- Month Selector & Export -->
+<div class="card mb-4 shadow-sm">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <label for="month_selector" class="form-label">Select Month:</label>
+                <input type="month" class="form-control" id="month_selector" value="{{ current_month }}"
+                       onchange="window.location.href='{{ url_for('reports') }}?month=' + this.value;">
+            </div>
+            <div class="col-md-6 text-md-end mt-3 mt-md-0">
+                <a href="{{ url_for('export_csv') }}?start_date={{ current_month }}-01&end_date={{ current_month }}-31" 
+                   class="btn btn-success">
+                    <i class="bi bi-download"></i> Export to CSV
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-danger shadow-sm">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Total Spending</h6>
+                <h2 class="card-title text-danger mb-0">
+                    ${{ "%.2f"|format(total_spending) }}
+                </h2>
+                <p class="text-muted small mb-0">{{ current_month }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-primary shadow-sm">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Categories</h6>
+                <h2 class="card-title text-primary mb-0">
+                    {{ category_spending|length }}
+                </h2>
+                <p class="text-muted small mb-0">Categories used</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-info shadow-sm">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Transactions</h6>
+                <h2 class="card-title text-info mb-0">
+                    {{ monthly_transactions|length }}
+                </h2>
+                <p class="text-muted small mb-0">This month</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">12-Month Trend</h5>
+                <canvas id="yearlyTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Spending by Category</h5>
+                <canvas id="categoryReportChart"></canvas>
+                {% if not category_spending %}
+                <p class="text-center text-muted mt-3">No data for this month</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown -->
+{% if category_spending %}
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="card-title mb-3">Category Breakdown</h5>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">Percentage</th>
+                        <th>Distribution</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in category_spending %}
+                    <tr>
+                        <td>
+                            <span class="badge" style="background-color: {{ cat.color_code }};">
+                                {{ cat.name }}
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <strong>${{ "%.2f"|format(cat.total) }}</strong>
+                        </td>
+                        <td class="text-end">
+                            {% set percentage = (cat.total / total_spending * 100) if total_spending > 0 else 0 %}
+                            {{ "%.1f"|format(percentage) }}%
+                        </td>
+                        <td>
+                            <div class="progress" style="height: 20px;">
+                                <div class="progress-bar" role="progressbar" 
+                                     style="width: {{ percentage }}%; background-color: {{ cat.color_code }};"
+                                     aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100">
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="table-primary">
+                        <th>Total</th>
+                        <th class="text-end">${{ "%.2f"|format(total_spending) }}</th>
+                        <th class="text-end">100%</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Transaction List -->
+{% if monthly_transactions %}
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h5 class="card-title mb-3">All Transactions ({{ current_month }})</h5>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th class="text-end">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for trans in monthly_transactions %}
+                    <tr>
+                        <td>{{ trans.transaction_date.strftime('%m-%d') }}</td>
+                        <td>
+                            <small>
+                                <span class="badge" style="background-color: {{ trans.color_code }}; font-size: 0.7rem;">
+                                    {{ trans.category_name }}
+                                </span>
+                            </small>
+                        </td>
+                        <td><small>{{ trans.description[:40] }}{% if trans.description|length > 40 %}...{% endif %}</small></td>
+                        <td class="text-end {% if trans.category_type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                            <small><strong>{% if trans.category_type == 'income' %}+{% else %}-{% endif %}${{ "%.2f"|format(trans.amount) }}</strong></small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card shadow-sm">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+        <p class="text-muted mt-3">No transactions for this month.</p>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Yearly Trend Data
+    const yearlyTrendData = {{ monthly_trend|tojson }};
+    
+    // Category Spending Data
+    const categoryReportData = {{ category_spending|tojson }};
+    
+    // Initialize charts when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof initYearlyTrendChart === 'function') {
+            initYearlyTrendChart(yearlyTrendData);
+        }
+        if (typeof initCategoryReportChart === 'function') {
+            initCategoryReportChart(categoryReportData);
+        }
+    });
+</script>
+{% endblock %}
