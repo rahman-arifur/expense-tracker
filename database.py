@@ -459,8 +459,7 @@ def delete_transaction(transaction_id, user_id):
     finally:
         conn.close()
 
-def filter_transactions(user_id, start_date=None, end_date=None, category_id=None):
-    """Filter transactions by date range and/or category"""
+def filter_transactions(user_id, start_date=None, end_date=None, category_id=None, sort_by='date_desc'):
     conn = get_db_connection()
     if not conn:
         return []
@@ -485,7 +484,15 @@ def filter_transactions(user_id, start_date=None, end_date=None, category_id=Non
                 sql += " AND t.category_id = %s"
                 params.append(category_id)
             
-            sql += " ORDER BY t.transaction_date DESC, t.created_at DESC"
+            if sort_by == 'date_asc':
+                sql += " ORDER BY t.transaction_date ASC, t.created_at ASC"
+            elif sort_by == 'amount_desc':
+                sql += " ORDER BY t.amount DESC, t.transaction_date DESC"
+            elif sort_by == 'amount_asc':
+                sql += " ORDER BY t.amount ASC, t.transaction_date DESC"
+            else:
+                sql += " ORDER BY t.transaction_date DESC, t.created_at DESC"
+            
             cursor.execute(sql, params)
             result = cursor.fetchall()
             return result

@@ -152,10 +152,11 @@ def transactions():
     start_date = request.args.get('start_date')
     end_date = request.args.get('end_date')
     category_id = request.args.get('category_id')
+    sort_by = request.args.get('sort_by', 'date_desc')  # Default: newest first
     
     # Get transactions
-    if start_date or end_date or category_id:
-        all_transactions = db.filter_transactions(user_id, start_date, end_date, category_id)
+    if start_date or end_date or category_id or sort_by != 'date_desc':
+        all_transactions = db.filter_transactions(user_id, start_date, end_date, category_id, sort_by)
     else:
         all_transactions = db.get_all_transactions(user_id, limit=200)
     
@@ -167,7 +168,8 @@ def transactions():
                          categories=categories,
                          start_date=start_date,
                          end_date=end_date,
-                         selected_category=category_id)
+                         selected_category=category_id,
+                         sort_by=sort_by)
 
 @app.route('/add_transaction', methods=['GET', 'POST'])
 @login_required
